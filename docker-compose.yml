@@ -1,38 +1,53 @@
-version: '3.7'
+version: '3.9'
 
 services:
-
   web:
     build:
       context: .
       dockerfile: Dockerfile
-
-    entrypoint: "/app/run_server.sh"
+    entrypoint: ["/bin/sh", "-c", "/app/run_server.sh"]
     ports:
-      - "80:8000"
+      - "8000:8000"   # Map container port 8000 to host 8000
     env_file:
       - .env
     volumes:
       - .:/app/
     restart: "on-failure"
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   db:
     image: postgres:11-alpine
+    container_name: postgres_db
     volumes:
-      - ~/pgsql/quiz_bot:/var/lib/postgresql/data/
-
+      - pgsql_data:/var/lib/postgresql/data
     environment:
-      - POSTGRES_PASSWORD=password
-      - POSTGRES_DB=postgres
-      - PGPORT=5432
-      - POSTGRES_USER=postgres
-
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+    ports:
+      - "5432:5432"
     restart: "on-failure"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
- # Redis
   redis:
-    image: redis
-    hostname: redis
+    image: redis:latest
+    container_name: redis_server
+    ports:
+      - "6379:6379"
+    restart: "on-failure"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgsql_data:
